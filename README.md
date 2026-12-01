@@ -18,9 +18,12 @@ python3 -I trc_reader.py measurement1.trc measurement2.trc
 
 Needs only Python 3 and `matplotlib`. For each input it writes:
 
-- `udalosti_<name>.csv` – event table: position [km], loss [dB],
-  reflectance [dB], curve level [dB]. **Always written, always exact** –
-  these are the instrument's own computed values.
+- `udalosti_<name>.csv` – for **both wavelengths** (1310 and 1550 nm), the
+  full table with **events and fiber sections kept separate**:
+  `vlnova_delka;typ;od_km;do_km;delka_m;utlum_dB;dB_na_km;odraz_dB;uroven_dB`.
+  A `udalost` row carries that event's own loss and reflectance; a `usek`
+  row carries the fiber-section loss and its dB/km. These are the
+  instrument's own computed values.
 - `reflektogram_<name>.png` – backscatter level (dB) vs. distance (km).
   Written when a clean backscatter trace can be located (good fibers). For a
   badly faulted fiber (a break/strong reflection) the waveform may not be
@@ -44,6 +47,16 @@ outputs are git-ignored so you can drop them straight into a clone.
   `Position`, `Length`, `Loss`, `Reflectance`, `CurveLevel`. Substring
   collisions (`LossError`, `CursorAPosition`, …) are rejected by requiring
   the bytes around the name not to be letters.
+- The table **alternates two kinds of record**, both of which carry a
+  `Loss` field, so they must not be flattened into one list:
+  an **event** (connector / splice / fiber end — has `Type` and
+  `CurveLevel`; its `Loss` is the event's own loss, `Reflectance` its
+  reflection) and a **fiber section** between events (only
+  `Position`+`Length`+`Loss`; its `Loss` is the section attenuation, giving
+  dB/km). A record is grouped from one `Position` to the next.
+- Each `.trc` contains **two wavelengths** (1310 and 1550 nm) in separate
+  streams; both are parsed. The wavelength is labelled from the section
+  attenuation (~0.33 dB/km → 1310, ~0.18 dB/km → 1550 for G.652).
 - The **trace** is `int16` little-endian in one of the large streams. It is
   located as the longest *smooth* descending run (small sample-to-sample
   steps, high values) that **ends in the noise floor** (`< 9000`) — i.e. a
